@@ -1,70 +1,51 @@
-# Getting Started with Create React App
+# Maintenance Agent · Statistics Dashboard
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Production-ready React dashboard for the AI Maintenance Agent backend.
+Shows tasks, tokens, spend, cache hit ratio, user/project activity, timeline,
+and live updates over WebSocket with a REST polling fallback.
 
-## Available Scripts
+## Stack
 
-In the project directory, you can run:
+- React 18 + TypeScript + Vite
+- TailwindCSS + shadcn-style UI primitives
+- TanStack Query (REST cache, polling fallback)
+- Recharts (charts)
+- lucide-react (icons)
 
-### `npm start`
+## Quick start
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+```bash
+cp .env.example .env       # or edit the existing .env
+npm install
+npm run dev
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+Open http://localhost:5173.
 
-### `npm test`
+## Environment
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```env
+VITE_API_URL=http://maintenance-agent-lb-1993859579.eu-north-1.elb.amazonaws.com
+VITE_WS_URL=ws://maintenance-agent-lb-1993859579.eu-north-1.elb.amazonaws.com/ws/stats
+```
 
-### `npm run build`
+The frontend talks only to the AWS backend — there is no localhost fallback,
+no mock data, and no backend code in this repo.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Architecture
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+- `src/api/stats.ts` — `getStats(filters)` issues `GET /api/stats` with query params.
+- `src/hooks/useStats.ts` — TanStack Query hook; polling enabled only when the
+  socket is **not** `connected`.
+- `src/hooks/useStatsSocket.ts` — opens `ws://.../ws/stats`, retries every 3–10 s
+  with backoff, and writes incoming payloads straight into the React Query
+  cache. The UI consumes the cached value uniformly, regardless of source.
+- `src/types/stats.ts` — permissive types: every breakdown can be a number,
+  number-map, or unknown-map. Components defensively coerce.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Build
 
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```bash
+npm run build       # tsc + vite build
+npm run preview
+```
