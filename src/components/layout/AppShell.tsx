@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
-  Loader2,
   LogOut,
   Moon,
   RefreshCw,
@@ -16,13 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LiveStatusBadge } from "@/components/dashboard/LiveStatusBadge";
 import { BalancePill } from "@/components/common/BalancePill";
-import { MobileEndpointTrigger } from "@/components/common/EndpointSwitcher";
 import { MobileTabBar, Sidebar } from "./Sidebar";
 import { useStatsSocket } from "@/hooks/useStatsSocket";
 import { useGlobalTasksLiveFeed } from "@/hooks/useTasks";
 import { useAuth } from "@/store/auth";
 import { useTheme } from "@/store/theme";
-import { useEndpointStore } from "@/store/endpoint";
 import { isSoundEnabled, playPreview, setSoundEnabled } from "@/lib/sounds";
 
 interface Props {
@@ -58,42 +55,6 @@ export function AppShell({ children }: Props) {
   const refetchAll = () =>
     queryClient.invalidateQueries({ predicate: () => true });
 
-  // ------------------------------------------------------------------
-  // Soft endpoint switch.
-  //
-  // Order matters here — otherwise the UI freezes for a beat:
-  //   1. Flip `switching = true` synchronously so the badge paints first.
-  //   2. Cancel any in-flight requests against the OLD URL — otherwise
-  //      they're queued behind the new ones and pile up.
-  //   3. Drop cached pages of inactive queries (no refetch) — keeps the
-  //      cache from growing and avoids a refetch storm.
-  //   4. Schedule the active-query invalidation on the next animation
-  //      frame, well after React has committed the "Switching" paint.
-  // The WS hooks themselves re-subscribe to `endpointVersion` and
-  // reconnect on their own — we don't touch them from here.
-  // ------------------------------------------------------------------
-  const endpointVersion = useEndpointStore((s) => s.version);
-  const initialVersionRef = useRef(endpointVersion);
-  const [switching, setSwitching] = useState(false);
-
-  useEffect(() => {
-    if (endpointVersion === initialVersionRef.current) return;
-
-    setSwitching(true);
-    queryClient.cancelQueries();
-    queryClient.removeQueries({ type: "inactive" });
-
-    const raf = requestAnimationFrame(() => {
-      queryClient.invalidateQueries({ refetchType: "active" });
-    });
-    const t = setTimeout(() => setSwitching(false), 1200);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(t);
-    };
-  }, [endpointVersion, queryClient]);
-
   const logout = useAuth((s) => s.logout);
   const navigate = useNavigate();
   const onLogout = () => {
@@ -112,13 +73,6 @@ export function AppShell({ children }: Props) {
             <span className="truncate">Maintenance</span>
           </div>
           <div className="ml-auto flex items-center gap-1 md:gap-2">
-            {switching ? (
-              <Badge variant="secondary" className="gap-1.5">
-                <Loader2 className="h-3 w-3 animate-spin" />
-                <span className="hidden sm:inline">Switching backend…</span>
-                <span className="sm:hidden">Switch…</span>
-              </Badge>
-            ) : null}
             <BalancePill className="hidden sm:inline-flex" />
             <LiveStatusBadge status={status} />
             {lastUpdatedLabel ? (
@@ -153,10 +107,6 @@ export function AppShell({ children }: Props) {
                 <Moon className="h-4 w-4" />
               )}
             </Button>
-            {/* Mobile-only — desktop has the switcher in the sidebar. */}
-            <div className="lg:hidden">
-              <MobileEndpointTrigger />
-            </div>
             {/* Icon-only refresh on mobile (no text); button with text on md+. */}
             <Button
               variant="outline"
