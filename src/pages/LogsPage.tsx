@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Coins,
   DollarSign,
+  GitMerge,
   Layers,
   Loader2,
   RefreshCw,
@@ -310,7 +311,10 @@ function TaskRow({
       tabIndex={0}
     >
       <TableCell className="font-medium">
-        <div className="truncate">{title}</div>
+        <div className="flex items-center gap-1.5">
+          <span className="truncate">{title}</span>
+          <MrLink url={task.result?.gitlab_mr_url} />
+        </div>
         <div className="font-mono text-[11px] text-muted-foreground">{id}</div>
         {typeof task.error === "string" && task.error ? (
           <div className="mt-1 line-clamp-1 text-[11px] text-destructive">
@@ -346,6 +350,29 @@ function TaskRow({
         {formatRelative(updated)}
       </TableCell>
     </TableRow>
+  );
+}
+
+/**
+ * Tiny "Open MR" pill rendered next to the task title in lists when the
+ * agent has produced a merge request. Stops the row's onClick propagation
+ * so tapping it opens the MR in a new tab instead of navigating to the
+ * task detail page.
+ */
+function MrLink({ url }: { url?: string | null }) {
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      title="Open the merge request created for this task"
+      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-success/30 bg-success/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-success transition-colors hover:bg-success/15"
+    >
+      <GitMerge className="h-3 w-3" />
+      MR
+    </a>
   );
 }
 

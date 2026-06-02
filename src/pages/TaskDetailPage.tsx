@@ -128,7 +128,26 @@ export function TaskDetailPage() {
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {task?.result?.gitlab_mr_url ? (
+                <Button
+                  asChild
+                  size="sm"
+                  variant="success"
+                  className="shadow-sm"
+                >
+                  <a
+                    href={String(task.result.gitlab_mr_url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Open the merge request created for this task"
+                  >
+                    <GitBranch className="h-4 w-4" />
+                    Open MR
+                    <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                  </a>
+                </Button>
+              ) : null}
               {canCancel ? (
                 <Button
                   variant="outline"
