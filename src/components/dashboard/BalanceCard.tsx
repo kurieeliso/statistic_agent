@@ -2,8 +2,10 @@ import { AlertTriangle, DollarSign, Info, Plug, Wallet } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ManualBalanceEditor } from "@/components/dashboard/ManualBalanceEditor";
 import { useStats } from "@/hooks/useStats";
 import { useConnection } from "@/store/connection";
+import { useManualBalance } from "@/store/manualBalance";
 import { cn, formatMoney, formatPercent } from "@/lib/utils";
 import type { ProviderBalance, StatsFilters } from "@/types/stats";
 
@@ -15,6 +17,7 @@ interface Props {
 export function BalanceCard({ threshold = 10, filters }: Props) {
   const wsHealthy = useConnection((s) => s.status === "connected");
   const { data, isLoading } = useStats(filters ?? {}, !wsHealthy);
+  const manualBalance = useManualBalance((s) => s.value);
 
   const fin = data?.financial;
   const providers = Object.entries(fin?.balances_by_provider ?? {});
@@ -29,13 +32,17 @@ export function BalanceCard({ threshold = 10, filters }: Props) {
     (entry) => entry[1].source === "live-no-budget",
   );
 
-  const balance =
+  const backendBalance =
     typeof fin?.balance === "number" && fin.balance !== null ? fin.balance : null;
+  // Manual override wins when set — that's the escape hatch for backends
+  // that can't pull live credit.
+  const balance = manualBalance != null ? manualBalance : backendBalance;
   const spent = typeof fin?.spent === "number" ? fin.spent : 0;
   const budget =
     typeof fin?.budget === "number" && fin.budget > 0 ? fin.budget : 0;
 
   const balanceKnown = balance != null;
+  const isManual = manualBalance != null;
   const used = budget > 0 && balance != null ? Math.min(1, spent / budget) : 0;
   const low = balance != null && balance > 0 && balance < threshold;
 
@@ -64,8 +71,16 @@ export function BalanceCard({ threshold = 10, filters }: Props) {
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Current balance
                 {low ? <Badge variant="destructive">Low balance</Badge> : null}
+                {isManual ? (
+                  <Badge
+                    variant="secondary"
+                    title="Override set manually on the frontend"
+                  >
+                    manual
+                  </Badge>
+                ) : null}
               </div>
-              {isLoading ? (
+              {isLoading && !isManual ? (
                 <Skeleton className="mt-1 h-9 w-40" />
               ) : balanceKnown && (balance ?? 0) > 0 ? (
                 <div
@@ -120,6 +135,17 @@ export function BalanceCard({ threshold = 10, filters }: Props) {
         {!hasBudget && configuredProviders.length > 0 ? (
           <NoBudgetHint providers={noBudgetProviders.map(([id]) => id)} />
         ) : null}
+
+        {/* Manual balance escape hatch — when backend can't pull live credit,
+            the user can input a value here and the rest of the UI uses it. */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+          <div className="text-[11px] text-muted-foreground">
+            {isManual
+              ? "Manual override is active — the backend balance is being ignored."
+              : "Backend can't fetch live credit? Set a value manually for display."}
+          </div>
+          <ManualBalanceEditor />
+        </div>
 
         {providers.length > 0 ? (
           <div className="mt-6 border-t border-border pt-4">

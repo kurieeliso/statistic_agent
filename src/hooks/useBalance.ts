@@ -1,18 +1,22 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getStats } from "@/api/stats";
 import { statsQueryKey } from "./useStats";
+import { useManualBalance } from "@/store/manualBalance";
 import type { StatsResponse } from "@/types/stats";
 
 /**
  * Reads the `financial` block from whichever stats query already exists
  * in the cache (most recent). Falls back to its own fetch when nothing is
  * available yet. Tolerant of alternate field names.
+ *
+ * If the user has set a manual balance override (in `useManualBalance`),
+ * it takes precedence over the backend value — that's the escape hatch for
+ * the cases where the backend can't pull live credit at all.
  */
 export function useBalance() {
   const qc = useQueryClient();
+  const manualBalance = useManualBalance((s) => s.value);
 
-  // Read directly from cache so this hook stays passive when the dashboard
-  // is already driving the main stats query.
   const fromCache = qc.getQueryData<StatsResponse>(statsQueryKey({}));
 
   const query = useQuery({
@@ -31,7 +35,7 @@ export function useBalance() {
       })
     | undefined;
 
-  const balance = pickNumOrNull(
+  const backendBalance = pickNumOrNull(
     financial?.balance,
     financial?.current_balance,
     financial?.remaining,
@@ -39,12 +43,18 @@ export function useBalance() {
   const spent = pickNum(financial?.spent);
   const budget = pickNum(financial?.budget);
 
+  // Manual override wins when set.
+  const balance = manualBalance != null ? manualBalance : backendBalance;
+  const balanceKnown = balance != null;
+  const isManual = manualBalance != null;
+
   return {
     balance: balance ?? 0,
-    balanceKnown: balance != null,
+    balanceKnown,
     spent,
     budget,
-    isLoading: !data,
+    isManual,
+    isLoading: !data && manualBalance == null,
   };
 }
 
